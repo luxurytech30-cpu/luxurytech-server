@@ -2,6 +2,9 @@ require('dotenv').config();
 const axios = require('axios');
 const cron = require('node-cron');
 const nodemailer = require('nodemailer');
+const http = require('http');
+
+const PORT = process.env.PORT || 3000;
 
 const GREEN_API_BASE = 'https://api.green-api.com';
 const CHECK_INTERVAL = process.env.CHECK_INTERVAL_MINUTES || 5;
@@ -37,6 +40,9 @@ const WEBSITES = [
 
 // Cooldown tracker — prevents repeat-spamming for the same ongoing issue
 const lastAlertTimes = new Map();
+
+// Latest results — served by the /health endpoint
+let lastReport = { checkedAt: null, greenInstances: [], websites: [], allHealthy: null };
 
 // ─── Checks ────────────────────────────────────────────────────────────────
 
@@ -155,6 +161,14 @@ async function runChecks() {
     console.log(`  [Website  ] ${r.name}: ${r.healthy ? 'OK' : 'DOWN'} (${r.status ?? r.error})`)
   );
 
+  // Update snapshot for /health endpoint
+  lastReport = {
+    checkedAt: new Date().toISOString(),
+    allHealthy: instanceResults.every(r => r.healthy) && websiteResults.every(r => r.healthy),
+    greenInstances: instanceResults,
+    websites: websiteResults
+  };
+
   // Collect new problems (not in cooldown)
   const newProblems = [];
 
@@ -214,6 +228,22 @@ async function runChecks() {
   // Mark all as alerted so cooldown starts
   newProblems.forEach(p => lastAlertTimes.set(p.key, Date.now()));
 }
+
+// ─── Health endpoint ─────────────────────────────────────────────────────────
+
+http.createServer((req, res) => {
+  if (req.url !== '/health') {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ error: 'Not found' }));
+  }
+
+  const body = JSON.stringify(lastReport, null, 2);
+  const statusCode = lastReport.allHealthy === false ? 503 : 200;
+  res.writeHead(statusCode, { 'Content-Type': 'application/json' });
+  res.end(body);
+}).listen(PORT, () => {
+  console.log(`Health endpoint: http://localhost:${PORT}/health`);
+});
 
 // ─── Start ──────────────────────────────────────────────────────────────────
 
