@@ -241,8 +241,8 @@ http.createServer((req, res) => {
   const statusCode = lastReport.allHealthy === false ? 503 : 200;
   res.writeHead(statusCode, { 'Content-Type': 'application/json' });
   res.end(body);
-}).listen(PORT, () => {
-  console.log(`Health endpoint: http://localhost:${PORT}/health`);
+}).listen(PORT, '0.0.0.0', () => {
+  console.log(`Health endpoint listening on port ${PORT}`);
 });
 
 // ─── Start ──────────────────────────────────────────────────────────────────
