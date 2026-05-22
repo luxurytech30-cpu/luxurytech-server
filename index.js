@@ -16,11 +16,11 @@ const GREEN_INSTANCES = [
     instanceId: "7105397886",
     token: "dd6059b61ce147be8262700e3a45b754d1bd5a10171d4ae08d",
   },
-  {
-    name: "Nour Apex",
-    instanceId: "7105568156",
-    token: "801189dd6e9645d8b076255c4545ae8a746256d3fdfb498ca9",
-  },
+  //   {
+  //     name: "Nour Apex",
+  //     instanceId: "7105568156",
+  //     token: "801189dd6e9645d8b076255c4545ae8a746256d3fdfb498ca9",
+  //   },
 ];
 
 const ALERT_PHONES = ["972543596761", "972528938327"];
