@@ -8,6 +8,9 @@ const PORT = process.env.PORT || 3000;
 
 const GREEN_API_BASE = "https://api.green-api.com";
 const CHECK_INTERVAL = process.env.CHECK_INTERVAL_MINUTES || 5;
+const MONITOR_ENABLED = process.env.MONITOR_ENABLED?.toLowerCase() === "true";
+const WEBSITE_CHECKS_ENABLED =
+  process.env.WEBSITE_CHECKS_ENABLED?.toLowerCase() === "true";
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 min between repeat alerts for same issue
 
 const GREEN_INSTANCES = [
@@ -167,7 +170,9 @@ async function runChecks() {
 
   const [instanceResults, websiteResults] = await Promise.all([
     Promise.all(GREEN_INSTANCES.map(checkGreenInstance)),
-    Promise.all(WEBSITES.map(checkWebsite)),
+    WEBSITE_CHECKS_ENABLED
+      ? Promise.all(WEBSITES.map(checkWebsite))
+      : Promise.resolve([]),
   ]);
 
   // Log results
@@ -311,8 +316,12 @@ if (require.main === module) http
 
 // ─── Start ──────────────────────────────────────────────────────────────────
 
-console.log(`LT Monitor started — checking every ${CHECK_INTERVAL} minute(s).`);
-runChecks();
-cron.schedule(`*/${CHECK_INTERVAL} * * * *`, runChecks);
+if (MONITOR_ENABLED) {
+  console.log(`LT Monitor started — checking every ${CHECK_INTERVAL} minute(s).`);
+  runChecks();
+  cron.schedule(`*/${CHECK_INTERVAL} * * * *`, runChecks);
+} else {
+  console.log("LT Monitor paused");
+}
 
 module.exports.getLastReport = () => lastReport;
