@@ -6,8 +6,10 @@ Meta Lead Ads webhook backend plus the existing LT uptime monitor.
 
 1. Run `npm install`.
 2. Copy `.env.example` to `.env` and replace all placeholders.
-3. Start MongoDB.
-4. Run `npm run dev` locally or `npm start` in production.
+3. Run `npm run dev` locally or `npm start` in production.
+
+Leads are stored in `data/leads.json`. Render's local filesystem is ephemeral,
+so this file is temporary and may be reset during deployments or instance changes.
 
 ## Render and Meta setup
 

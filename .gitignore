@@ -11,6 +11,8 @@ pnpm-debug.log*
 # Uploads and generated documents
 /uploads/
 *.pdf
+/data/leads.json
+/data/leads.json.tmp
 
 # Logs
 logs/
