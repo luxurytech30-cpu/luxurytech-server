@@ -5,8 +5,12 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Local secrets
+.env
 
-Add-Content .gitignore "`n/uploads/`n*.pdf`n"
+# Uploads and generated documents
+/uploads/
+*.pdf
 
 # Logs
 logs/
@@ -33,7 +37,7 @@ coverage/
 *.swp
 *.swo
 
-# Render / deployment temporary
+# Deployment temporary files
 .vercel/
 .render/
 .tmp/

@@ -13,14 +13,9 @@ const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 min between repeat alerts for sa
 const GREEN_INSTANCES = [
   {
     name: "Web Orders",
-    instanceId: "7105397886",
-    token: "dd6059b61ce147be8262700e3a45b754d1bd5a10171d4ae08d",
+    instanceId: process.env.GREEN_API_INSTANCE_ID,
+    token: process.env.GREEN_API_TOKEN,
   },
-  //   {
-  //     name: "Nour Apex",
-  //     instanceId: "7105568156",
-  //     token: "801189dd6e9645d8b076255c4545ae8a746256d3fdfb498ca9",
-  //   },
 ];
 
 const ALERT_PHONES = ["972543596761", "972528938327"];
@@ -271,7 +266,7 @@ async function runChecks() {
 
 // ─── Health endpoint ─────────────────────────────────────────────────────────
 
-http
+if (require.main === module) http
   .createServer((req, res) => {
     const url = req.url.split("?")[0];
 
@@ -319,3 +314,5 @@ http
 console.log(`LT Monitor started — checking every ${CHECK_INTERVAL} minute(s).`);
 runChecks();
 cron.schedule(`*/${CHECK_INTERVAL} * * * *`, runChecks);
+
+module.exports.getLastReport = () => lastReport;

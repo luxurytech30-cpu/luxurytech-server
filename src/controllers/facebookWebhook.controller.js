@@ -1,0 +1,45 @@
+const Lead = require("../models/Lead");
+const { fetchLeadDetails } = require("../services/metaLead.service");
+const verifySignature = require("../utils/verifyMetaSignature");
+const normalizeLead = require("../utils/normalizeFacebookLead");
+function verifyWebhook(req, res) {
+  try {
+    if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === process.env.META_VERIFY_TOKEN) {
+      console.log("webhook verified");
+      return res.status(200).send(req.query["hub.challenge"]);
+    }
+    return res.sendStatus(403);
+  } catch (error) {
+    console.error("Webhook verification error:", error.message);
+    return res.sendStatus(403);
+  }
+}
+function receiveWebhook(req, res) {
+  try {
+    if (!verifySignature(req.rawBody, req.get("x-hub-signature-256"))) return res.sendStatus(403);
+    if (req.body?.object !== "page") return res.sendStatus(404);
+    console.log("new lead webhook received");
+    res.sendStatus(200);
+    setImmediate(() => processPayload(req.body));
+  } catch (error) {
+    console.error("Malformed Meta webhook:", error.message);
+    if (!res.headersSent) res.sendStatus(200);
+  }
+}
+async function processPayload(payload) {
+  for (const entry of payload.entry || []) {
+    for (const change of entry.changes || []) {
+      if (change?.field !== "leadgen" || !change.value?.leadgen_id) continue;
+      try {
+        const rawLead = await fetchLeadDetails(change.value.leadgen_id);
+        const lead = normalizeLead(rawLead, change.value);
+        await Lead.create(lead);
+        console.log("lead saved", lead.leadgenId);
+      } catch (error) {
+        if (error?.code === 11000) console.log("duplicate lead ignored", change.value.leadgen_id);
+        else console.error("Lead processing failed:", error.response?.data || error.message);
+      }
+    }
+  }
+}
+module.exports = { verifyWebhook, receiveWebhook, processPayload };
