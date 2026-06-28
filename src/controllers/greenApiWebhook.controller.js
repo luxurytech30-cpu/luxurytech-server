@@ -1,4 +1,9 @@
-const { sendPollThankYou } = require("../services/greenApi.service");
+const Lead = require("../models/Lead");
+const {
+  normalizeWhatsAppPhone,
+  sendPollThankYou,
+  sendAdminPollAnswer,
+} = require("../services/greenApi.service");
 const {
   claimFirstResponse,
   markResponseSent,
@@ -40,7 +45,26 @@ async function processNotification(payload) {
     }
 
     try {
-      await sendPollThankYou(payload.senderData?.chatId);
+      const chatId = payload.senderData?.chatId;
+      const phone = normalizeWhatsAppPhone(String(chatId || "").split("@")[0]);
+      const selectedAnswers = votes
+        .filter((vote) => vote.optionVoters?.length > 0)
+        .map((vote) => vote.optionName)
+        .filter(Boolean);
+      const savedLead = (await Lead.findAll()).find(
+        (lead) => normalizeWhatsAppPhone(lead.phone) === phone,
+      );
+      const name =
+        savedLead?.fullName ||
+        payload.senderData?.senderName ||
+        payload.senderData?.chatName;
+
+      await sendPollThankYou(chatId);
+      await sendAdminPollAnswer({
+        name,
+        phone,
+        answers: selectedAnswers,
+      });
       await markResponseSent(responseKey);
     } catch (error) {
       await releaseResponseClaim(responseKey);
