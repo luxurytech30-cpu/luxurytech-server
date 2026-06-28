@@ -31,3 +31,6 @@ so this file is temporary and may be reset during deployments or instance change
 - `GET /api/leads` — newest leads first
 - `GET /api/leads/:id` — fetch one lead
 - `PATCH /api/leads/:id/status` — update with `{ "status": "answered" }`
+
+Each new lead receives a WhatsApp welcome message through Green API. If the
+lead has no valid phone number, the message is sent to `LEAD_FALLBACK_PHONE`.

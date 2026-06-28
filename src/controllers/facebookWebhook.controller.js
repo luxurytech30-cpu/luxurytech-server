@@ -1,5 +1,6 @@
 const Lead = require("../models/Lead");
 const { fetchLeadDetails } = require("../services/metaLead.service");
+const { sendLeadWelcomeMessage } = require("../services/greenApi.service");
 const verifySignature = require("../utils/verifyMetaSignature");
 const normalizeLead = require("../utils/normalizeFacebookLead");
 function verifyWebhook(req, res) {
@@ -33,8 +34,17 @@ async function processPayload(payload) {
       try {
         const rawLead = await fetchLeadDetails(change.value.leadgen_id);
         const lead = normalizeLead(rawLead, change.value);
-        await Lead.create(lead);
+        const savedLead = await Lead.create(lead);
         console.log("lead saved", lead.leadgenId);
+        try {
+          await sendLeadWelcomeMessage(savedLead);
+          await Lead.updateStatus(savedLead._id, "whatsapp_sent");
+        } catch (messageError) {
+          console.error(
+            "Welcome WhatsApp failed:",
+            messageError.response?.data || messageError.message,
+          );
+        }
       } catch (error) {
         if (error?.code === 11000) console.log("duplicate lead ignored", change.value.leadgen_id);
         else console.error("Lead processing failed:", error.response?.data || error.message);
