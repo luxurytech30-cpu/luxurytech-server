@@ -1,6 +1,9 @@
 const { sendPollThankYou } = require("../services/greenApi.service");
-
-const processedNotifications = new Set();
+const {
+  claimFirstResponse,
+  markResponseSent,
+  releaseResponseClaim,
+} = require("../services/pollResponseStore.service");
 
 function receiveGreenApiWebhook(req, res) {
   const expectedToken = process.env.GREEN_API_WEBHOOK_TOKEN;
@@ -23,9 +26,6 @@ async function processNotification(payload) {
       return;
     }
 
-    const notificationId = payload.idMessage;
-    if (notificationId && processedNotifications.has(notificationId)) return;
-
     const votes = payload.messageData.pollMessageData?.votes || [];
     const hasSelection = votes.some(
       (vote) =>
@@ -33,14 +33,19 @@ async function processNotification(payload) {
     );
     if (!hasSelection) return;
 
-    if (notificationId) {
-      processedNotifications.add(notificationId);
-      if (processedNotifications.size > 1000) {
-        processedNotifications.delete(processedNotifications.values().next().value);
-      }
+    const responseKey = await claimFirstResponse(payload);
+    if (!responseKey) {
+      console.log("poll thank-you already sent; duplicate ignored");
+      return;
     }
 
-    await sendPollThankYou(payload.senderData?.chatId);
+    try {
+      await sendPollThankYou(payload.senderData?.chatId);
+      await markResponseSent(responseKey);
+    } catch (error) {
+      await releaseResponseClaim(responseKey);
+      throw error;
+    }
   } catch (error) {
     console.error(
       "Green API poll webhook failed:",

@@ -13,6 +13,8 @@ pnpm-debug.log*
 *.pdf
 /data/leads.json
 /data/leads.json.tmp
+/data/poll-responses.json
+/data/poll-responses.json.tmp
 
 # Logs
 logs/

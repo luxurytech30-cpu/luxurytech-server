@@ -38,3 +38,5 @@ After the welcome message, the lead receives a single-choice project poll.
 Poll answers are received at `POST /webhooks/green-api` and trigger a thank-you
 message. Configure Green API with this webhook URL, enable incoming-message and
 poll webhooks, and use `Bearer <GREEN_API_WEBHOOK_TOKEN>` as its authorization.
+Poll thank-you replies are deduplicated persistently in
+`data/poll-responses.json` by chat and original poll ID.
