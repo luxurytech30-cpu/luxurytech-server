@@ -35,3 +35,6 @@ so this file is temporary and may be reset during deployments or instance change
 Each new lead receives a WhatsApp welcome message through Green API. If the
 lead has no valid phone number, the message is sent to `LEAD_FALLBACK_PHONE`.
 After the welcome message, the lead receives a single-choice project poll.
+Poll answers are received at `POST /webhooks/green-api` and trigger a thank-you
+message. Configure Green API with this webhook URL, enable incoming-message and
+poll webhooks, and use `Bearer <GREEN_API_WEBHOOK_TOKEN>` as its authorization.

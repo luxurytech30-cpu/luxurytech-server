@@ -109,8 +109,36 @@ async function sendLeadProjectPoll(lead) {
   console.log(`project poll sent to ${phone}`);
 }
 
+async function sendPollThankYou(chatId) {
+  const instanceId = process.env.GREEN_API_INSTANCE_ID;
+  const token = process.env.GREEN_API_TOKEN;
+  const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
+    .replace(/\/$/, "");
+  const phone = normalizeWhatsAppPhone(String(chatId || "").split("@")[0]);
+
+  if (!instanceId || !token) {
+    throw new Error("Green API credentials are not configured");
+  }
+  if (!phone) {
+    throw new Error("Poll voter phone number is invalid");
+  }
+
+  await axios.post(
+    `${apiBase}/waInstance${instanceId}/sendMessage/${token}`,
+    {
+      chatId: `${phone}@c.us`,
+      message:
+        "תודה על המענה 🙏\nנציג שלנו ייצור איתך קשר בהקדם האפשרי.",
+    },
+    { timeout: 15000 },
+  );
+
+  console.log(`poll thank-you sent to ${phone}`);
+}
+
 module.exports = {
   normalizeWhatsAppPhone,
   sendLeadWelcomeMessage,
   sendLeadProjectPoll,
+  sendPollThankYou,
 };
