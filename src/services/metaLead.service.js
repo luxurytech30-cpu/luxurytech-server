@@ -11,4 +11,21 @@ async function fetchLeadDetails(leadgenId) {
   });
   return response.data;
 }
-module.exports = { fetchLeadDetails };
+
+async function fetchAdDetails(adId) {
+  if (!adId) return null;
+  const version = process.env.META_GRAPH_VERSION || "v25.0";
+  const response = await axios.get(
+    `https://graph.facebook.com/${version}/${encodeURIComponent(adId)}`,
+    {
+      params: {
+        fields: "name,campaign{name},adset{name}",
+        access_token: process.env.META_PAGE_ACCESS_TOKEN,
+      },
+      timeout: 10000,
+    },
+  );
+  return response.data;
+}
+
+module.exports = { fetchLeadDetails, fetchAdDetails };

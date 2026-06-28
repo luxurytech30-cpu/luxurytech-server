@@ -142,7 +142,9 @@ async function sendAdminPollAnswer({ name, phone, answers }) {
   const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
     .replace(/\/$/, "");
   const adminPhone = normalizeWhatsAppPhone(
-    process.env.LEAD_FALLBACK_PHONE || "0543596761",
+    process.env.ADMIN_NOTIFICATION_PHONE ||
+      process.env.LEAD_FALLBACK_PHONE ||
+      "0543596761",
   );
 
   if (!instanceId || !token) {
@@ -168,10 +170,62 @@ async function sendAdminPollAnswer({ name, phone, answers }) {
   console.log(`poll answer notification sent to admin ${adminPhone}`);
 }
 
+async function sendAdminNewLead(lead, adDetails = null) {
+  const instanceId = process.env.GREEN_API_INSTANCE_ID;
+  const token = process.env.GREEN_API_TOKEN;
+  const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
+    .replace(/\/$/, "");
+  const adminPhone = normalizeWhatsAppPhone(
+    process.env.ADMIN_NOTIFICATION_PHONE ||
+      process.env.LEAD_FALLBACK_PHONE ||
+      "0543596761",
+  );
+
+  if (!instanceId || !token) {
+    throw new Error("Green API credentials are not configured");
+  }
+  if (!adminPhone) {
+    throw new Error("Admin phone number is invalid");
+  }
+
+  const answers = Object.entries(lead.rawAnswers || {}).map(
+    ([question, answer]) => `• ${question}: ${answer || "לא צוין"}`,
+  );
+  const message = [
+    "ליד חדש התקבל 📥",
+    `שם: ${lead.fullName || "לא צוין"}`,
+    `טלפון: ${lead.phone || "לא צוין"}`,
+    `אימייל: ${lead.email || "לא צוין"}`,
+    "",
+    "מקור:",
+    `מודעה: ${adDetails?.name || "שם המודעה לא זמין"}`,
+    `Ad ID: ${lead.adId || "לא זמין"}`,
+    `קמפיין: ${adDetails?.campaign?.name || "לא זמין"}`,
+    `Ad Set: ${adDetails?.adset?.name || "לא זמין"}`,
+    `Form ID: ${lead.formId || "לא זמין"}`,
+    `Page ID: ${lead.pageId || "לא זמין"}`,
+    "",
+    "תשובות הטופס:",
+    ...(answers.length ? answers : ["לא התקבלו תשובות"]),
+  ].join("\n");
+
+  await axios.post(
+    `${apiBase}/waInstance${instanceId}/sendMessage/${token}`,
+    {
+      chatId: `${adminPhone}@c.us`,
+      message: message.slice(0, 4000),
+    },
+    { timeout: 15000 },
+  );
+
+  console.log(`new lead notification sent to admin ${adminPhone}`);
+}
+
 module.exports = {
   normalizeWhatsAppPhone,
   sendLeadWelcomeMessage,
   sendLeadProjectPoll,
   sendPollThankYou,
   sendAdminPollAnswer,
+  sendAdminNewLead,
 };

@@ -41,4 +41,5 @@ poll webhooks, and use `Bearer <GREEN_API_WEBHOOK_TOKEN>` as its authorization.
 Poll thank-you replies are deduplicated persistently in
 `data/poll-responses.json` by chat and original poll ID.
 The first answer also sends the lead's name, phone, and selected option to
-`LEAD_FALLBACK_PHONE`.
+`ADMIN_NOTIFICATION_PHONE`. Every new lead also sends that number the complete
+form answers and available Meta ad, campaign, ad-set, form, and page details.

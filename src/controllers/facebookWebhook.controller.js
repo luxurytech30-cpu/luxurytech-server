@@ -1,8 +1,12 @@
 const Lead = require("../models/Lead");
-const { fetchLeadDetails } = require("../services/metaLead.service");
+const {
+  fetchLeadDetails,
+  fetchAdDetails,
+} = require("../services/metaLead.service");
 const {
   sendLeadWelcomeMessage,
   sendLeadProjectPoll,
+  sendAdminNewLead,
 } = require("../services/greenApi.service");
 const verifySignature = require("../utils/verifyMetaSignature");
 const normalizeLead = require("../utils/normalizeFacebookLead");
@@ -39,6 +43,7 @@ async function processPayload(payload) {
         const lead = normalizeLead(rawLead, change.value);
         const savedLead = await Lead.create(lead);
         console.log("lead saved", lead.leadgenId);
+        notifyAdminAboutLead(savedLead);
         try {
           await sendLeadWelcomeMessage(savedLead);
           await Lead.updateStatus(savedLead._id, "whatsapp_sent");
@@ -63,4 +68,26 @@ async function processPayload(payload) {
     }
   }
 }
+
+async function notifyAdminAboutLead(lead) {
+  let adDetails = null;
+  try {
+    adDetails = await fetchAdDetails(lead.adId);
+  } catch (error) {
+    console.warn(
+      "Meta ad details unavailable:",
+      error.response?.data || error.message,
+    );
+  }
+
+  try {
+    await sendAdminNewLead(lead, adDetails);
+  } catch (error) {
+    console.error(
+      "New lead admin notification failed:",
+      error.response?.data || error.message,
+    );
+  }
+}
+
 module.exports = { verifyWebhook, receiveWebhook, processPayload };
