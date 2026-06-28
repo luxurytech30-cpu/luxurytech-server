@@ -1,6 +1,9 @@
 const Lead = require("../models/Lead");
 const { fetchLeadDetails } = require("../services/metaLead.service");
-const { sendLeadWelcomeMessage } = require("../services/greenApi.service");
+const {
+  sendLeadWelcomeMessage,
+  sendLeadProjectPoll,
+} = require("../services/greenApi.service");
 const verifySignature = require("../utils/verifyMetaSignature");
 const normalizeLead = require("../utils/normalizeFacebookLead");
 function verifyWebhook(req, res) {
@@ -39,6 +42,14 @@ async function processPayload(payload) {
         try {
           await sendLeadWelcomeMessage(savedLead);
           await Lead.updateStatus(savedLead._id, "whatsapp_sent");
+          try {
+            await sendLeadProjectPoll(savedLead);
+          } catch (pollError) {
+            console.error(
+              "Project poll failed:",
+              pollError.response?.data || pollError.message,
+            );
+          }
         } catch (messageError) {
           console.error(
             "Welcome WhatsApp failed:",

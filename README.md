@@ -34,3 +34,4 @@ so this file is temporary and may be reset during deployments or instance change
 
 Each new lead receives a WhatsApp welcome message through Green API. If the
 lead has no valid phone number, the message is sent to `LEAD_FALLBACK_PHONE`.
+After the welcome message, the lead receives a single-choice project poll.

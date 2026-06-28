@@ -27,19 +27,42 @@ async function sendLeadWelcomeMessage(lead) {
     throw new Error("Lead and fallback phone numbers are invalid");
   }
 
-  const greeting = lead.fullName ? `שלום ${lead.fullName},` : "שלום,";
+  const greeting = lead.fullName ? `היי ${lead.fullName}, כאן Luxury Tech 👋` : "היי, כאן Luxury Tech 👋";
   const message = [
     greeting,
-    "תודה שהשארת פרטים!",
-    "קיבלנו את הפנייה שלך וניצור איתך קשר בהקדם.",
-    "צוות Luxury Tech",
+    "תודה שהשארת פרטים. קיבלנו את הפנייה שלך ונחזור אליך בהקדם כדי להבין איזה פתרון דיגיטלי מתאים לעסק שלך.",
   ].join("\n");
+  const websiteUrl = "https://www.luxurytech.org/";
+  const requestOptions = { timeout: 15000 };
 
-  await axios.post(
-    `${apiBase}/waInstance${instanceId}/sendMessage/${token}`,
-    { chatId: `${phone}@c.us`, message },
-    { timeout: 15000 },
-  );
+  try {
+    await axios.post(
+      `${apiBase}/waInstance${instanceId}/sendInteractiveButtons/${token}`,
+      {
+        chatId: `${phone}@c.us`,
+        body: message,
+        buttons: [
+          {
+            type: "url",
+            buttonId: "view_website",
+            buttonText: "לצפייה",
+            url: websiteUrl,
+          },
+        ],
+      },
+      requestOptions,
+    );
+  } catch (buttonError) {
+    console.warn(
+      "Interactive WhatsApp button failed; sending a standard link message:",
+      buttonError.response?.data || buttonError.message,
+    );
+    await axios.post(
+      `${apiBase}/waInstance${instanceId}/sendMessage/${token}`,
+      { chatId: `${phone}@c.us`, message: `${message}\n${websiteUrl}` },
+      requestOptions,
+    );
+  }
 
   console.log(
     `welcome WhatsApp sent to ${phone}${lead.phone ? "" : " (fallback)"}`,
@@ -47,4 +70,47 @@ async function sendLeadWelcomeMessage(lead) {
   return phone;
 }
 
-module.exports = { normalizeWhatsAppPhone, sendLeadWelcomeMessage };
+async function sendLeadProjectPoll(lead) {
+  const instanceId = process.env.GREEN_API_INSTANCE_ID;
+  const token = process.env.GREEN_API_TOKEN;
+  const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
+    .replace(/\/$/, "");
+  const fallbackPhone = process.env.LEAD_FALLBACK_PHONE || "0543596761";
+  const phone =
+    normalizeWhatsAppPhone(lead.phone) ||
+    normalizeWhatsAppPhone(fallbackPhone);
+
+  if (!instanceId || !token) {
+    throw new Error("Green API credentials are not configured");
+  }
+  if (!phone) {
+    throw new Error("Lead and fallback phone numbers are invalid");
+  }
+
+  await axios.post(
+    `${apiBase}/waInstance${instanceId}/sendPoll/${token}`,
+    {
+      chatId: `${phone}@c.us`,
+      message: "באיזה כיוון אתה נמצא כרגע לגבי הפרויקט?",
+      options: [
+        {
+          optionName:
+            "אני יודע מה אני צריך ומוכן להשקיע, מחפש מישהו מקצועי",
+        },
+        { optionName: "מחפש פתרון קל וכמה שפחות השקעה" },
+        { optionName: "רוצה להבין קודם מה מתאים לעסק שלי" },
+        { optionName: "רק בודק הצעה כרגע" },
+      ],
+      multipleAnswers: false,
+    },
+    { timeout: 15000 },
+  );
+
+  console.log(`project poll sent to ${phone}`);
+}
+
+module.exports = {
+  normalizeWhatsAppPhone,
+  sendLeadWelcomeMessage,
+  sendLeadProjectPoll,
+};
