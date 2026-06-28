@@ -1,9 +1,16 @@
 const MAP = {
-  full_name: "fullName", phone_number: "phone", email: "email",
+  full_name: "fullName",
+  phone_number: "phone",
+  phone: "phone",
+  email: "email",
   "מה שם העסק ומה התחום?": "businessNameAndField",
+  "מה_שם_העסק_ומה_התחום?": "businessNameAndField",
   "איזה פתרון מעניין אותך?": "interestedSolution",
+  "איזה_פתרון_מעניין_אותך?": "interestedSolution",
   "באיזה שלב אתה נמצא כרגע?": "currentStage",
+  "באיזה_שלב_אתה_נמצא_כרגע?": "currentStage",
   "מתי נוח שנחזור אליך?": "callbackTime",
+  "מתי_נוח_שנחזור_אליך_בשיחה?": "callbackTime",
 };
 function date(value) {
   if (!value) return undefined;
