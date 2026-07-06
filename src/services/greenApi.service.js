@@ -221,6 +221,45 @@ async function sendAdminNewLead(lead, adDetails = null) {
   console.log(`new lead notification sent to admin ${adminPhone}`);
 }
 
+async function sendAdminIncomingMessage({ name, phone, type, content }) {
+  const instanceId = process.env.GREEN_API_INSTANCE_ID;
+  const token = process.env.GREEN_API_TOKEN;
+  const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
+    .replace(/\/$/, "");
+  const adminPhone = normalizeWhatsAppPhone(
+    process.env.ADMIN_NOTIFICATION_PHONE ||
+      process.env.LEAD_FALLBACK_PHONE ||
+      "0543596761",
+  );
+
+  if (!instanceId || !token) {
+    throw new Error("Green API credentials are not configured");
+  }
+  if (!adminPhone) {
+    throw new Error("Admin phone number is invalid");
+  }
+
+  const message = [
+    "הודעת WhatsApp חדשה 💬",
+    `שם: ${name || "לא צוין"}`,
+    `טלפון: ${phone || "לא צוין"}`,
+    `סוג: ${type || "לא ידוע"}`,
+    "",
+    content || "התקבלה הודעה ללא תוכן טקסטואלי",
+  ].join("\n");
+
+  await axios.post(
+    `${apiBase}/waInstance${instanceId}/sendMessage/${token}`,
+    {
+      chatId: `${adminPhone}@c.us`,
+      message: message.slice(0, 4000),
+    },
+    { timeout: 15000 },
+  );
+
+  console.log(`incoming WhatsApp forwarded to admin ${adminPhone}`);
+}
+
 module.exports = {
   normalizeWhatsAppPhone,
   sendLeadWelcomeMessage,
@@ -228,4 +267,5 @@ module.exports = {
   sendPollThankYou,
   sendAdminPollAnswer,
   sendAdminNewLead,
+  sendAdminIncomingMessage,
 };

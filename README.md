@@ -43,3 +43,5 @@ Poll thank-you replies are deduplicated persistently in
 The first answer also sends the lead's name, phone, and selected option to
 `ADMIN_NOTIFICATION_PHONE`. Every new lead also sends that number the complete
 form answers and available Meta ad, campaign, ad-set, form, and page details.
+Regular incoming WhatsApp messages are forwarded once to the admin with sender
+name, phone, message type, and readable content.

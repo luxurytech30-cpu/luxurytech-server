@@ -26,7 +26,10 @@ function receiveWebhook(req, res) {
   try {
     if (!verifySignature(req.rawBody, req.get("x-hub-signature-256"))) return res.sendStatus(403);
     if (req.body?.object !== "page") return res.sendStatus(404);
-    console.log("new lead webhook received");
+    console.log("[META LEAD] Webhook received", {
+      receivedAt: new Date().toISOString(),
+      entries: Array.isArray(req.body.entry) ? req.body.entry.length : 0,
+    });
     res.sendStatus(200);
     setImmediate(() => processPayload(req.body));
   } catch (error) {
@@ -39,10 +42,27 @@ async function processPayload(payload) {
     for (const change of entry.changes || []) {
       if (change?.field !== "leadgen" || !change.value?.leadgen_id) continue;
       try {
+        console.log("[META LEAD] Processing lead", {
+          leadgenId: change.value.leadgen_id,
+          formId: change.value.form_id,
+          adId: change.value.ad_id,
+          pageId: change.value.page_id,
+          webhookCreatedTime: change.value.created_time,
+        });
         const rawLead = await fetchLeadDetails(change.value.leadgen_id);
         const lead = normalizeLead(rawLead, change.value);
+        console.log("[META LEAD] Lead normalized", {
+          leadgenId: lead.leadgenId,
+          name: lead.fullName || "not provided",
+          phone: lead.phone || "not provided",
+          email: lead.email || "not provided",
+          answerCount: Object.keys(lead.rawAnswers || {}).length,
+        });
         const savedLead = await Lead.create(lead);
-        console.log("lead saved", lead.leadgenId);
+        console.log("[META LEAD] Lead saved", {
+          leadgenId: lead.leadgenId,
+          localId: savedLead._id,
+        });
         notifyAdminAboutLead(savedLead);
         try {
           await sendLeadWelcomeMessage(savedLead);
@@ -55,6 +75,10 @@ async function processPayload(payload) {
               pollError.response?.data || pollError.message,
             );
           }
+          console.log("[META LEAD] Lead automation completed", {
+            leadgenId: lead.leadgenId,
+            phone: savedLead.phone || "fallback phone",
+          });
         } catch (messageError) {
           console.error(
             "Welcome WhatsApp failed:",
@@ -62,7 +86,11 @@ async function processPayload(payload) {
           );
         }
       } catch (error) {
-        if (error?.code === 11000) console.log("duplicate lead ignored", change.value.leadgen_id);
+        if (error?.code === 11000) {
+          console.log("[META LEAD] Duplicate lead ignored", {
+            leadgenId: change.value.leadgen_id,
+          });
+        }
         else console.error("Lead processing failed:", error.response?.data || error.message);
       }
     }
