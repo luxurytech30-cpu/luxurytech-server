@@ -5,7 +5,9 @@ const {
 } = require("../services/metaLead.service");
 const {
   sendLeadWelcomeMessage,
+  sendLeadVideos,
   sendLeadProjectPoll,
+  sendLeadSchedulingQuestion,
   sendAdminNewLead,
 } = require("../services/greenApi.service");
 const verifySignature = require("../utils/verifyMetaSignature");
@@ -68,11 +70,27 @@ async function processPayload(payload) {
           await sendLeadWelcomeMessage(savedLead);
           await Lead.updateStatus(savedLead._id, "whatsapp_sent");
           try {
+            await sendLeadVideos(savedLead);
+          } catch (videoError) {
+            console.error(
+              "Lead videos failed:",
+              videoError.response?.data || videoError.message,
+            );
+          }
+          try {
             await sendLeadProjectPoll(savedLead);
           } catch (pollError) {
             console.error(
               "Project poll failed:",
               pollError.response?.data || pollError.message,
+            );
+          }
+          try {
+            await sendLeadSchedulingQuestion(savedLead);
+          } catch (schedulingError) {
+            console.error(
+              "Scheduling question failed:",
+              schedulingError.response?.data || schedulingError.message,
             );
           }
           console.log("[META LEAD] Lead automation completed", {

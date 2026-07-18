@@ -1,4 +1,6 @@
 const axios = require("axios");
+const fs = require("fs");
+const path = require("path");
 
 function normalizeWhatsAppPhone(value) {
   let phone = String(value || "").replace(/\D/g, "");
@@ -70,6 +72,50 @@ async function sendLeadWelcomeMessage(lead) {
   return phone;
 }
 
+const LEAD_VIDEOS = [
+  { file: "royal group system.mp4", name: "royal_group_system.mp4" },
+  { file: "Lord.mp4", name: "Lord.mp4" },
+];
+
+async function sendWhatsAppFile(phone, filePath, fileName) {
+  const instanceId = process.env.GREEN_API_INSTANCE_ID;
+  const token = process.env.GREEN_API_TOKEN;
+  const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
+    .replace(/\/$/, "");
+
+  if (!instanceId || !token) {
+    throw new Error("Green API credentials are not configured");
+  }
+
+  const fileBuffer = fs.readFileSync(filePath);
+  const formData = new FormData();
+  formData.append("chatId", `${phone}@c.us`);
+  formData.append("file", new Blob([fileBuffer]), fileName);
+
+  await axios.post(
+    `${apiBase}/waInstance${instanceId}/sendFileByUpload/${token}`,
+    formData,
+    { timeout: 120000 },
+  );
+}
+
+async function sendLeadVideos(lead) {
+  const fallbackPhone = process.env.LEAD_FALLBACK_PHONE || "0543596761";
+  const phone =
+    normalizeWhatsAppPhone(lead.phone) ||
+    normalizeWhatsAppPhone(fallbackPhone);
+
+  if (!phone) {
+    throw new Error("Lead and fallback phone numbers are invalid");
+  }
+
+  for (const video of LEAD_VIDEOS) {
+    const filePath = path.join(__dirname, "..", "assets", video.file);
+    await sendWhatsAppFile(phone, filePath, video.name);
+    console.log(`video sent to ${phone}: ${video.name}`);
+  }
+}
+
 async function sendLeadProjectPoll(lead) {
   const instanceId = process.env.GREEN_API_INSTANCE_ID;
   const token = process.env.GREEN_API_TOKEN;
@@ -107,6 +153,32 @@ async function sendLeadProjectPoll(lead) {
   );
 
   console.log(`project poll sent to ${phone}`);
+}
+
+async function sendLeadSchedulingQuestion(lead) {
+  const instanceId = process.env.GREEN_API_INSTANCE_ID;
+  const token = process.env.GREEN_API_TOKEN;
+  const apiBase = (process.env.GREEN_API_BASE_URL || "https://api.green-api.com")
+    .replace(/\/$/, "");
+  const fallbackPhone = process.env.LEAD_FALLBACK_PHONE || "0543596761";
+  const phone =
+    normalizeWhatsAppPhone(lead.phone) ||
+    normalizeWhatsAppPhone(fallbackPhone);
+
+  if (!instanceId || !token) {
+    throw new Error("Green API credentials are not configured");
+  }
+  if (!phone) {
+    throw new Error("Lead and fallback phone numbers are invalid");
+  }
+
+  await axios.post(
+    `${apiBase}/waInstance${instanceId}/sendMessage/${token}`,
+    { chatId: `${phone}@c.us`, message: "מתי נוח לחזור אליכם ?" },
+    { timeout: 15000 },
+  );
+
+  console.log(`scheduling question sent to ${phone}`);
 }
 
 async function sendPollThankYou(chatId) {
@@ -263,7 +335,9 @@ async function sendAdminIncomingMessage({ name, phone, type, content }) {
 module.exports = {
   normalizeWhatsAppPhone,
   sendLeadWelcomeMessage,
+  sendLeadVideos,
   sendLeadProjectPoll,
+  sendLeadSchedulingQuestion,
   sendPollThankYou,
   sendAdminPollAnswer,
   sendAdminNewLead,
