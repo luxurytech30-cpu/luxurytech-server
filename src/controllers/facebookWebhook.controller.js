@@ -105,6 +105,10 @@ async function runLeadAutomation(lead) {
     );
   }
 
+  // Customer-facing order: 1. welcome, 2. video 1, 3. video 2, 4. question.
+  // The admin notification is independent of this sequence — it always goes
+  // out regardless of where the customer flow lands.
+
   try {
     await sendLeadConfirmation({ to: customerPhone, fullName: lead.fullName });
   } catch (error) {
@@ -139,16 +143,10 @@ async function runLeadAutomation(lead) {
     console.error("new_lead_notification failed:", describeWhatsAppError(error));
   }
 
-  try {
-    await sendProjectInterestQuestion({ to: customerPhone });
-  } catch (error) {
-    console.error("project_interest_question failed:", describeWhatsAppError(error));
-  }
-
   if (LEAD_VIDEO_ENABLED) {
     // Same approved template, sent once per video — no second template
     // approval required. Each send is isolated so one bad link doesn't
-    // block the other video.
+    // block the other video, or the question that follows.
     const videoUrls = [process.env.LEAD_VIDEO_URL, process.env.LEAD_VIDEO_URL_2].filter(
       Boolean,
     );
@@ -163,6 +161,12 @@ async function runLeadAutomation(lead) {
         );
       }
     }
+  }
+
+  try {
+    await sendProjectInterestQuestion({ to: customerPhone });
+  } catch (error) {
+    console.error("project_interest_question failed:", describeWhatsAppError(error));
   }
 }
 

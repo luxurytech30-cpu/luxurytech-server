@@ -63,13 +63,12 @@ Missing values are sent as `"לא זמין"` instead of blank/undefined.
 1. Meta sends a `leadgen` webhook to `/webhooks/facebook-leads` — acknowledged
    immediately (`200`), then processed in the background.
 2. The lead is saved to `data/leads.json`.
-3. `lead_confirmation` is sent to the lead, `new_lead_notification` to the
-   admin, then `project_interest_question` to the lead. Each send is isolated
-   in its own try/catch — one failure never blocks the others.
-4. If `LEAD_VIDEO_ENABLED=true`, `lead_video_message_1` is also sent to the
-   lead twice — once with `LEAD_VIDEO_URL`, once with `LEAD_VIDEO_URL_2` — so
-   two different videos go out using the same approved template. Each send
-   is isolated, so a bad link in one doesn't stop the other.
+3. Customer-facing order: `lead_confirmation` (welcome) → `lead_video_message_1`
+   sent twice if `LEAD_VIDEO_ENABLED=true` (once with `LEAD_VIDEO_URL`, once
+   with `LEAD_VIDEO_URL_2`, reusing the same approved template) →
+   `project_interest_question`. `new_lead_notification` to the admin runs
+   independently of that sequence. Each send is isolated in its own
+   try/catch — one failure never blocks the others.
 5. When the lead replies `1`, `2`, `3`, or `4` on WhatsApp, Meta posts to
    `/webhooks/whatsapp`. The reply is mapped to a Hebrew answer, saved on the
    matching lead record, and `new_qualification_response` is sent to the

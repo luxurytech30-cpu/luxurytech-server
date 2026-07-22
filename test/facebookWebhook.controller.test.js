@@ -2,6 +2,47 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const axios = require("axios");
 
+test("runLeadAutomation sends the customer-facing templates in order: welcome, video 1, video 2, question", async () => {
+  process.env.META_WHATSAPP_PHONE_NUMBER_ID = "1165486109988466";
+  process.env.META_WHATSAPP_ACCESS_TOKEN = "test-token";
+  process.env.META_GRAPH_API_VERSION = "v25.0";
+  process.env.WHATSAPP_ADMIN_PHONE = "972541111111";
+  process.env.LEAD_VIDEO_ENABLED = "true";
+  process.env.LEAD_VIDEO_URL = "https://example.com/videos/one.mp4";
+  process.env.LEAD_VIDEO_URL_2 = "https://example.com/videos/two.mp4";
+
+  const controller = require("../src/controllers/facebookWebhook.controller");
+
+  const original = axios.post;
+  const customerSendOrder = [];
+  axios.post = async (_url, payload) => {
+    if (payload.to === "972525555555") customerSendOrder.push(payload.template.name);
+    return {
+      data: { messages: [{ id: "wamid.out" }], contacts: [{ wa_id: payload.to }] },
+    };
+  };
+
+  try {
+    await controller.runLeadAutomation({
+      phone: "0525555555",
+      fullName: "Helal Ali",
+      rawAnswers: {},
+    });
+
+    assert.deepEqual(customerSendOrder, [
+      "lead_confirmation",
+      "lead_video_message_1",
+      "lead_video_message_1",
+      "project_interest_question",
+    ]);
+  } finally {
+    axios.post = original;
+    delete process.env.LEAD_VIDEO_ENABLED;
+    delete process.env.LEAD_VIDEO_URL;
+    delete process.env.LEAD_VIDEO_URL_2;
+  }
+});
+
 test("runLeadAutomation sends lead_video_message_1 once per configured video URL", async () => {
   process.env.META_WHATSAPP_PHONE_NUMBER_ID = "1165486109988466";
   process.env.META_WHATSAPP_ACCESS_TOKEN = "test-token";
