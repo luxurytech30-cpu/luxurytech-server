@@ -3,7 +3,13 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const os = require("node:os");
+const crypto = require("node:crypto");
 const axios = require("axios");
+
+function sign(body, secret) {
+  const hex = crypto.createHmac("sha256", secret).update(body).digest("hex");
+  return `sha256=${hex}`;
+}
 
 async function tempFilePath(prefix) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
@@ -242,5 +248,88 @@ test("WhatsApp inbound webhook", async (t) => {
     const res = { sendStatus(code) { statusCode = code; return this; } };
     controller.verifyWebhook(req, res);
     assert.equal(statusCode, 403);
+  });
+
+  await t.test("receiveTestWebhook rejects requests without the correct bearer token", () => {
+    process.env.DEV_TEST_WEBHOOK_TOKEN = "dev-secret";
+    const req = { get: () => "Bearer wrong-token", body: {} };
+    let statusCode;
+    const res = { sendStatus(code) { statusCode = code; return this; } };
+    controller.receiveTestWebhook(req, res);
+    assert.equal(statusCode, 403);
+  });
+
+  await t.test("receiveTestWebhook rejects requests when DEV_TEST_WEBHOOK_TOKEN is unset", () => {
+    delete process.env.DEV_TEST_WEBHOOK_TOKEN;
+    const req = { get: () => "Bearer anything", body: {} };
+    let statusCode;
+    const res = { sendStatus(code) { statusCode = code; return this; } };
+    controller.receiveTestWebhook(req, res);
+    assert.equal(statusCode, 403);
+  });
+
+  await t.test("receiveTestWebhook accepts a matching bearer token and processes the payload", async () => {
+    process.env.DEV_TEST_WEBHOOK_TOKEN = "dev-secret";
+    const original = axios.post;
+    let called = false;
+    axios.post = async () => {
+      called = true;
+      return { data: { messages: [{ id: "wamid.out" }], contacts: [{ wa_id: "972541111111" }] } };
+    };
+    try {
+      const req = {
+        get: () => "Bearer dev-secret",
+        body: buildMessagePayload("wamid.dev-test", "972543596761", "3"),
+      };
+      let statusCode;
+      const res = { sendStatus(code) { statusCode = code; return this; } };
+      controller.receiveTestWebhook(req, res);
+      assert.equal(statusCode, 200);
+
+      // processing happens via setImmediate, after several awaited file-I/O
+      // steps (dedup claim, lead lookup) — give it a short beat to finish.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(called, true);
+    } finally {
+      axios.post = original;
+      delete process.env.DEV_TEST_WEBHOOK_TOKEN;
+    }
+  });
+
+  await t.test("receiveWebhook accepts a signature computed with META_WHATSAPP_APP_SECRET", () => {
+    process.env.META_WHATSAPP_APP_SECRET = "whatsapp-app-secret";
+    const payload = buildMessagePayload("wamid.sig-ok", "972543596761", "hello");
+    const rawBody = JSON.stringify(payload);
+    const req = {
+      rawBody,
+      body: payload,
+      get: (header) =>
+        header === "x-hub-signature-256" ? sign(rawBody, "whatsapp-app-secret") : undefined,
+    };
+    let statusCode;
+    const res = { sendStatus(code) { statusCode = code; return this; } };
+    controller.receiveWebhook(req, res);
+    assert.equal(statusCode, 200);
+    delete process.env.META_WHATSAPP_APP_SECRET;
+  });
+
+  await t.test("receiveWebhook rejects a signature computed with META_APP_SECRET (the Lead Ads app's secret, not WhatsApp's)", () => {
+    process.env.META_APP_SECRET = "lead-ads-secret";
+    process.env.META_WHATSAPP_APP_SECRET = "whatsapp-app-secret";
+    const payload = buildMessagePayload("wamid.sig-wrong-app", "972543596761", "hello");
+    const rawBody = JSON.stringify(payload);
+    const req = {
+      rawBody,
+      body: payload,
+      // Signed with the Lead Ads app's secret — must not validate against WhatsApp's.
+      get: (header) =>
+        header === "x-hub-signature-256" ? sign(rawBody, "lead-ads-secret") : undefined,
+    };
+    let statusCode;
+    const res = { sendStatus(code) { statusCode = code; return this; } };
+    controller.receiveWebhook(req, res);
+    assert.equal(statusCode, 403);
+    delete process.env.META_APP_SECRET;
+    delete process.env.META_WHATSAPP_APP_SECRET;
   });
 });

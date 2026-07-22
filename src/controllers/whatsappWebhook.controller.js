@@ -32,18 +32,53 @@ function verifyWebhook(req, res) {
 
 function receiveWebhook(req, res) {
   try {
-    if (!verifySignature(req.rawBody, req.get("x-hub-signature-256"))) {
+    const signatureValid = verifySignature(
+      req.rawBody,
+      req.get("x-hub-signature-256"),
+      process.env.META_WHATSAPP_APP_SECRET,
+    );
+    if (!signatureValid) {
+      // A silent 403 here is indistinguishable from "Meta never called us at
+      // all" in the logs — log the reason so a bad/missing
+      // META_WHATSAPP_APP_SECRET is obvious instead of a total mystery.
+      console.warn(
+        "[WHATSAPP] Webhook signature verification failed — check META_WHATSAPP_APP_SECRET matches the App Secret of the Meta App that owns this WhatsApp Business Account (not META_APP_SECRET, which is for the separate Lead Ads app)",
+        {
+          hasSignatureHeader: Boolean(req.get("x-hub-signature-256")),
+          hasSecretConfigured: Boolean(process.env.META_WHATSAPP_APP_SECRET),
+        },
+      );
       return res.sendStatus(403);
     }
     if (req.body?.object !== "whatsapp_business_account") {
       return res.sendStatus(404);
     }
+    console.log("[WHATSAPP] Webhook received", {
+      receivedAt: new Date().toISOString(),
+      entries: Array.isArray(req.body.entry) ? req.body.entry.length : 0,
+    });
     res.sendStatus(200);
     setImmediate(() => processPayload(req.body));
   } catch (error) {
     console.error("Malformed WhatsApp webhook:", error.message);
     if (!res.headersSent) res.sendStatus(200);
   }
+}
+
+// Dev/staging-only diagnostic endpoint: skips Meta's HMAC signature check in
+// favor of a simple shared bearer token, so the inbound-processing logic can
+// be tested directly (e.g. from Postman) without fighting webhook-signing
+// tooling. Requires DEV_TEST_WEBHOOK_TOKEN to be set — unset means disabled.
+function receiveTestWebhook(req, res) {
+  const expectedToken = process.env.DEV_TEST_WEBHOOK_TOKEN;
+  const authorization = req.get("authorization");
+
+  if (!expectedToken || authorization !== `Bearer ${expectedToken}`) {
+    return res.sendStatus(403);
+  }
+
+  res.sendStatus(200);
+  setImmediate(() => processPayload(req.body));
 }
 
 async function processPayload(payload) {
@@ -174,4 +209,4 @@ async function notifyAdminOfIncomingMessage({ phone, name, content }) {
   }
 }
 
-module.exports = { verifyWebhook, receiveWebhook, processPayload };
+module.exports = { verifyWebhook, receiveWebhook, receiveTestWebhook, processPayload };

@@ -31,7 +31,13 @@ function verifyWebhook(req, res) {
 }
 function receiveWebhook(req, res) {
   try {
-    if (!verifySignature(req.rawBody, req.get("x-hub-signature-256"))) return res.sendStatus(403);
+    if (!verifySignature(req.rawBody, req.get("x-hub-signature-256"))) {
+      console.warn("[META LEAD] Webhook signature verification failed — check META_APP_SECRET", {
+        hasSignatureHeader: Boolean(req.get("x-hub-signature-256")),
+        hasSecretConfigured: Boolean(process.env.META_APP_SECRET),
+      });
+      return res.sendStatus(403);
+    }
     if (req.body?.object !== "page") return res.sendStatus(404);
     console.log("[META LEAD] Webhook received", {
       receivedAt: new Date().toISOString(),
