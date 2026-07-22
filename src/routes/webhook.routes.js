@@ -1,7 +1,8 @@
 const router = require("express").Router();
 const controller = require("../controllers/facebookWebhook.controller");
-const greenApiController = require("../controllers/greenApiWebhook.controller");
+const whatsappController = require("../controllers/whatsappWebhook.controller");
 router.get("/facebook-leads", controller.verifyWebhook);
 router.post("/facebook-leads", controller.receiveWebhook);
-router.post("/green-api", greenApiController.receiveGreenApiWebhook);
+router.get("/whatsapp", whatsappController.verifyWebhook);
+router.post("/whatsapp", whatsappController.receiveWebhook);
 module.exports = router;

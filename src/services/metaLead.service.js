@@ -1,7 +1,7 @@
 const axios = require("axios");
 async function fetchLeadDetails(leadgenId) {
   console.log("fetching lead details", leadgenId);
-  const version = process.env.META_GRAPH_VERSION || "v25.0";
+  const version = process.env.META_GRAPH_API_VERSION || "v25.0";
   const response = await axios.get(`https://graph.facebook.com/${version}/${encodeURIComponent(leadgenId)}`, {
     params: {
       fields: "created_time,ad_id,form_id,field_data",
@@ -14,7 +14,7 @@ async function fetchLeadDetails(leadgenId) {
 
 async function fetchAdDetails(adId) {
   if (!adId) return null;
-  const version = process.env.META_GRAPH_VERSION || "v25.0";
+  const version = process.env.META_GRAPH_API_VERSION || "v25.0";
   const response = await axios.get(
     `https://graph.facebook.com/${version}/${encodeURIComponent(adId)}`,
     {

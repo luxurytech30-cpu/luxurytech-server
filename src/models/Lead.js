@@ -82,4 +82,26 @@ async function updateStatus(id, status) {
   });
 }
 
-module.exports = { create, findAll, findById, updateStatus, STATUSES, filePath };
+async function updateQualificationAnswer(id, { raw, mapped }) {
+  return mutate(async () => {
+    const leads = await readAll();
+    const lead = leads.find((item) => item._id === id);
+    if (!lead) return null;
+    lead.qualificationAnswerRaw = raw;
+    lead.qualificationAnswer = mapped;
+    lead.status = "answered";
+    lead.updatedAt = new Date().toISOString();
+    await writeAll(leads);
+    return lead;
+  });
+}
+
+module.exports = {
+  create,
+  findAll,
+  findById,
+  updateStatus,
+  updateQualificationAnswer,
+  STATUSES,
+  filePath,
+};

@@ -4,14 +4,17 @@ const {
   fetchAdDetails,
 } = require("../services/metaLead.service");
 const {
-  sendLeadWelcomeMessage,
-  sendLeadVideos,
-  sendLeadProjectPoll,
-  sendLeadSchedulingQuestion,
-  sendAdminNewLead,
-} = require("../services/greenApi.service");
+  sendLeadConfirmation,
+  sendProjectInterestQuestion,
+  sendLeadVideoMessage,
+  sendNewLeadNotification,
+} = require("../services/whatsapp.service");
 const verifySignature = require("../utils/verifyMetaSignature");
 const normalizeLead = require("../utils/normalizeFacebookLead");
+
+const LEAD_VIDEO_ENABLED =
+  process.env.LEAD_VIDEO_ENABLED?.toLowerCase() === "true";
+const FALLBACK_TEXT = "לא זמין";
 function verifyWebhook(req, res) {
   try {
     if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === process.env.META_VERIFY_TOKEN) {
@@ -65,44 +68,11 @@ async function processPayload(payload) {
           leadgenId: lead.leadgenId,
           localId: savedLead._id,
         });
-        notifyAdminAboutLead(savedLead);
-        try {
-          await sendLeadWelcomeMessage(savedLead);
-          await Lead.updateStatus(savedLead._id, "whatsapp_sent");
-          try {
-            await sendLeadVideos(savedLead);
-          } catch (videoError) {
-            console.error(
-              "Lead videos failed:",
-              videoError.response?.data || videoError.message,
-            );
-          }
-          try {
-            await sendLeadProjectPoll(savedLead);
-          } catch (pollError) {
-            console.error(
-              "Project poll failed:",
-              pollError.response?.data || pollError.message,
-            );
-          }
-          try {
-            await sendLeadSchedulingQuestion(savedLead);
-          } catch (schedulingError) {
-            console.error(
-              "Scheduling question failed:",
-              schedulingError.response?.data || schedulingError.message,
-            );
-          }
-          console.log("[META LEAD] Lead automation completed", {
-            leadgenId: lead.leadgenId,
-            phone: savedLead.phone || "fallback phone",
-          });
-        } catch (messageError) {
-          console.error(
-            "Welcome WhatsApp failed:",
-            messageError.response?.data || messageError.message,
-          );
-        }
+        await runLeadAutomation(savedLead);
+        console.log("[META LEAD] Lead automation completed", {
+          leadgenId: lead.leadgenId,
+          phone: savedLead.phone || "not provided",
+        });
       } catch (error) {
         if (error?.code === 11000) {
           console.log("[META LEAD] Duplicate lead ignored", {
@@ -115,25 +85,81 @@ async function processPayload(payload) {
   }
 }
 
-async function notifyAdminAboutLead(lead) {
-  let adDetails = null;
+async function runLeadAutomation(lead) {
+  // Each send is isolated — a failure in one step must not block the others.
+
   try {
-    adDetails = await fetchAdDetails(lead.adId);
+    await sendLeadConfirmation({ to: lead.phone, fullName: lead.fullName });
   } catch (error) {
-    console.warn(
-      "Meta ad details unavailable:",
-      error.response?.data || error.message,
+    console.error(
+      "lead_confirmation failed:",
+      error.errorUserMsg || error.message,
+      error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
     );
   }
 
   try {
-    await sendAdminNewLead(lead, adDetails);
+    let adDetails = null;
+    try {
+      adDetails = await fetchAdDetails(lead.adId);
+    } catch (adError) {
+      console.warn(
+        "Meta ad details unavailable:",
+        adError.response?.data || adError.message,
+      );
+    }
+
+    const answers = Object.entries(lead.rawAnswers || {})
+      .map(([question, answer]) => `${question}: ${answer || FALLBACK_TEXT}`)
+      .join(" | ");
+
+    await sendNewLeadNotification({
+      fullName: lead.fullName,
+      phone: lead.phone,
+      email: lead.email,
+      campaignName: adDetails?.campaign?.name,
+      adName: adDetails?.name,
+      formName: lead.formId,
+      answers,
+    });
   } catch (error) {
     console.error(
-      "New lead admin notification failed:",
-      error.response?.data || error.message,
+      "new_lead_notification failed:",
+      error.errorUserMsg || error.message,
+      error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
     );
+  }
+
+  try {
+    await sendProjectInterestQuestion({ to: lead.phone });
+  } catch (error) {
+    console.error(
+      "project_interest_question failed:",
+      error.errorUserMsg || error.message,
+      error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
+    );
+  }
+
+  if (LEAD_VIDEO_ENABLED) {
+    // Same approved template, sent once per video — no second template
+    // approval required. Each send is isolated so one bad link doesn't
+    // block the other video.
+    const videoUrls = [process.env.LEAD_VIDEO_URL, process.env.LEAD_VIDEO_URL_2].filter(
+      Boolean,
+    );
+    for (const videoUrl of videoUrls) {
+      try {
+        await sendLeadVideoMessage({ to: lead.phone, videoUrl });
+      } catch (error) {
+        console.error(
+          "lead_video_message_1 failed:",
+          videoUrl,
+          error.errorUserMsg || error.message,
+          error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
+        );
+      }
+    }
   }
 }
 
-module.exports = { verifyWebhook, receiveWebhook, processPayload };
+module.exports = { verifyWebhook, receiveWebhook, processPayload, runLeadAutomation };

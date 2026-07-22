@@ -7,7 +7,9 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "test": "node --test",
+    "test:whatsapp-template": "node scripts/testWhatsappTemplate.js"
   },
   "dependencies": {
     "axios": "^1.16.0",
