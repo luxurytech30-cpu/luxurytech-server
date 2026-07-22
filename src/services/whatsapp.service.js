@@ -53,6 +53,25 @@ function buildMetaError(error, context) {
   return wrapped;
 }
 
+// Pulls the useful diagnostic fields off an error thrown by this service into
+// a plain object safe to pass straight to console.error — never includes the
+// access token.
+function describeWhatsAppError(error) {
+  if (!error?.isWhatsAppApiError) {
+    return { message: error?.message || String(error) };
+  }
+  return {
+    message: error.message,
+    httpStatus: error.httpStatus,
+    code: error.code,
+    errorSubcode: error.errorSubcode,
+    errorUserTitle: error.errorUserTitle,
+    errorUserMsg: error.errorUserMsg,
+    fbtraceId: error.fbtraceId,
+    context: error.context,
+  };
+}
+
 async function sendTemplateMessage({
   to,
   templateName,
@@ -294,6 +313,7 @@ async function fetchApprovedTemplates() {
 
 module.exports = {
   normalizeIsraeliPhone,
+  describeWhatsAppError,
   sendTemplateMessage,
   sendLeadConfirmation,
   sendProjectInterestQuestion,

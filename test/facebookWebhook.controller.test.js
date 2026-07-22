@@ -88,3 +88,75 @@ test("runLeadAutomation still sends the second video if the first one fails", as
     delete process.env.LEAD_VIDEO_URL_2;
   }
 });
+
+test("runLeadAutomation routes customer-facing sends to WHATSAPP_ADMIN_PHONE when the lead phone is dummy/invalid test data", async () => {
+  process.env.META_WHATSAPP_PHONE_NUMBER_ID = "1165486109988466";
+  process.env.META_WHATSAPP_ACCESS_TOKEN = "test-token";
+  process.env.META_GRAPH_API_VERSION = "v25.0";
+  process.env.WHATSAPP_ADMIN_PHONE = "972543596761";
+
+  const controller = require("../src/controllers/facebookWebhook.controller");
+
+  const original = axios.post;
+  const sends = [];
+  axios.post = async (_url, payload) => {
+    sends.push(payload);
+    return {
+      data: { messages: [{ id: "wamid.out" }], contacts: [{ wa_id: payload.to }] },
+    };
+  };
+
+  try {
+    await controller.runLeadAutomation({
+      phone: "1234567890", // Meta Lead Ads Testing Tool dummy phone — not a valid Israeli number
+      fullName: "Test Lead",
+      rawAnswers: {},
+    });
+
+    const leadConfirmation = sends.find((p) => p.template.name === "lead_confirmation");
+    const interestQuestion = sends.find((p) => p.template.name === "project_interest_question");
+    const newLeadNotification = sends.find((p) => p.template.name === "new_lead_notification");
+
+    assert.equal(leadConfirmation.to, "972543596761");
+    assert.equal(interestQuestion.to, "972543596761");
+    // The admin notification still reports the raw dummy phone in its body text.
+    assert.equal(newLeadNotification.to, "972543596761");
+    assert.equal(
+      newLeadNotification.template.components[0].parameters[1].text,
+      "1234567890",
+    );
+  } finally {
+    axios.post = original;
+  }
+});
+
+test("runLeadAutomation sends directly to a real lead phone (no fallback)", async () => {
+  process.env.META_WHATSAPP_PHONE_NUMBER_ID = "1165486109988466";
+  process.env.META_WHATSAPP_ACCESS_TOKEN = "test-token";
+  process.env.META_GRAPH_API_VERSION = "v25.0";
+  process.env.WHATSAPP_ADMIN_PHONE = "972543596761";
+
+  const controller = require("../src/controllers/facebookWebhook.controller");
+
+  const original = axios.post;
+  const sends = [];
+  axios.post = async (_url, payload) => {
+    sends.push(payload);
+    return {
+      data: { messages: [{ id: "wamid.out" }], contacts: [{ wa_id: payload.to }] },
+    };
+  };
+
+  try {
+    await controller.runLeadAutomation({
+      phone: "0525555555",
+      fullName: "Helal Ali",
+      rawAnswers: {},
+    });
+
+    const leadConfirmation = sends.find((p) => p.template.name === "lead_confirmation");
+    assert.equal(leadConfirmation.to, "972525555555");
+  } finally {
+    axios.post = original;
+  }
+});

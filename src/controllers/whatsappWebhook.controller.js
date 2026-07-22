@@ -3,6 +3,7 @@ const {
   normalizeIsraeliPhone,
   sendNewQualificationResponse,
   sendAdminTextMessage,
+  describeWhatsAppError,
   QUALIFICATION_ANSWERS,
 } = require("../services/whatsapp.service");
 const {
@@ -168,7 +169,7 @@ async function notifyAdminOfIncomingMessage({ phone, name, content }) {
     // session never breaks webhook processing.
     console.error(
       "Forwarding inbound WhatsApp message to admin failed (admin session may be closed):",
-      error.errorUserMsg || error.message,
+      describeWhatsAppError(error),
     );
   }
 }

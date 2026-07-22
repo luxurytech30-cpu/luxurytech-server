@@ -8,6 +8,8 @@ const {
   sendProjectInterestQuestion,
   sendLeadVideoMessage,
   sendNewLeadNotification,
+  normalizeIsraeliPhone,
+  describeWhatsAppError,
 } = require("../services/whatsapp.service");
 const verifySignature = require("../utils/verifyMetaSignature");
 const normalizeLead = require("../utils/normalizeFacebookLead");
@@ -88,14 +90,25 @@ async function processPayload(payload) {
 async function runLeadAutomation(lead) {
   // Each send is isolated — a failure in one step must not block the others.
 
-  try {
-    await sendLeadConfirmation({ to: lead.phone, fullName: lead.fullName });
-  } catch (error) {
-    console.error(
-      "lead_confirmation failed:",
-      error.errorUserMsg || error.message,
-      error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
+  // Meta's Lead Ads Testing Tool (and malformed real submissions) produce
+  // phone numbers that don't normalize to a real Israeli WhatsApp number.
+  // Routing those customer-facing sends to WHATSAPP_ADMIN_PHONE instead of
+  // just failing lets you watch the exact lead-facing flow on your own
+  // phone whenever you fire a test lead through Meta's tool.
+  const customerPhone = normalizeIsraeliPhone(lead.phone)
+    ? lead.phone
+    : process.env.WHATSAPP_ADMIN_PHONE;
+  if (customerPhone !== lead.phone) {
+    console.warn(
+      "[META LEAD] Lead phone does not look like a real number — routing customer-facing WhatsApp sends to WHATSAPP_ADMIN_PHONE for testing",
+      { leadPhoneRaw: lead.phone || "not provided" },
     );
+  }
+
+  try {
+    await sendLeadConfirmation({ to: customerPhone, fullName: lead.fullName });
+  } catch (error) {
+    console.error("lead_confirmation failed:", describeWhatsAppError(error));
   }
 
   try {
@@ -123,21 +136,13 @@ async function runLeadAutomation(lead) {
       answers,
     });
   } catch (error) {
-    console.error(
-      "new_lead_notification failed:",
-      error.errorUserMsg || error.message,
-      error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
-    );
+    console.error("new_lead_notification failed:", describeWhatsAppError(error));
   }
 
   try {
-    await sendProjectInterestQuestion({ to: lead.phone });
+    await sendProjectInterestQuestion({ to: customerPhone });
   } catch (error) {
-    console.error(
-      "project_interest_question failed:",
-      error.errorUserMsg || error.message,
-      error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
-    );
+    console.error("project_interest_question failed:", describeWhatsAppError(error));
   }
 
   if (LEAD_VIDEO_ENABLED) {
@@ -149,13 +154,12 @@ async function runLeadAutomation(lead) {
     );
     for (const videoUrl of videoUrls) {
       try {
-        await sendLeadVideoMessage({ to: lead.phone, videoUrl });
+        await sendLeadVideoMessage({ to: customerPhone, videoUrl });
       } catch (error) {
         console.error(
           "lead_video_message_1 failed:",
           videoUrl,
-          error.errorUserMsg || error.message,
-          error.fbtraceId ? `(fbtrace_id: ${error.fbtraceId})` : "",
+          describeWhatsAppError(error),
         );
       }
     }
